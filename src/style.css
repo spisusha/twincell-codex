@@ -88,7 +88,7 @@ main{min-height:0;flex:1;overflow-y:auto;padding-right:6px}
 .error{font-size:12px;color:#ffd2b8}
 .empty,#login{padding:24px 20px;text-align:center;background:#17193150;border-radius:20px;line-height:1.55}
 #login{flex:none;margin:0 0 10px;padding:16px 18px;border:1px solid #80f2d445}
-.login-actions{justify-content:center;margin-top:12px}
+#login .buttons.login-actions{justify-content:center;margin-top:12px}
 #code{display:block;font-size:24px;letter-spacing:5px;margin:10px;user-select:text}
 #code:empty{display:none}
 #notice{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:3;max-width:96%;width:max-content;padding:12px 17px;background:#161c32;color:#fff;border-radius:19px;box-shadow:0 5px 22px #090f3d45;font-size:13px;text-align:center;pointer-events:none}
