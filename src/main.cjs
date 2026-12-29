@@ -24,7 +24,7 @@ app.setPath('userData',root);
 const VALID_FILTERS=new Set(['all','available','blocked','manual']);
 const page=pathToFileURL(path.join(__dirname,'index.html')).href;
 const prefs={theme:'glass',wall:0,widget:false,widgetCount:3,widgetFilter:'all',widgetSelectedIds:[],autostart:true};
-let window=null,widget=null,engine=null,tray=null,quitting=false,shortcut=false,ready=false,resizingWidget=false;
+let window=null,widget=null,engine=null,tray=null,quitting=false,shortcut=false,ready=false,resizingWidget=false,dragState=null;
 let writes=Promise.resolve();
 
 const save=()=>{
@@ -181,10 +181,10 @@ function mainMinSize(area){
 function trackMain(win){
   let timeout;
   const persist=()=>{
-    if(!ready||quitting||win.isDestroyed())return;
+    if(!ready||quitting||dragState?.target===win||win.isDestroyed())return;
     clearTimeout(timeout);
     timeout=setTimeout(()=>{
-      if(win.isDestroyed())return;
+      if(win.isDestroyed()||dragState?.target===win)return;
       const b=win.getBounds();
       const area=areaForPoint(b);
       const min=mainMinSize(area);
@@ -201,10 +201,10 @@ function trackMain(win){
 function trackWidget(win){
   let timeout;
   win.on('moved',()=>{
-    if(!ready||quitting||resizingWidget||win.isDestroyed())return;
+    if(!ready||quitting||resizingWidget||dragState?.target===win||win.isDestroyed())return;
     clearTimeout(timeout);
     timeout=setTimeout(()=>{
-      if(win.isDestroyed()||resizingWidget)return;
+      if(win.isDestroyed()||resizingWidget||dragState?.target===win)return;
       const b=win.getBounds();
       const area=areaForPoint(b);
       applyScale(win);
@@ -459,22 +459,44 @@ async function start(){
     return 'Адрес ('+engine.router.url+') и ключ скопированы.';
   });
 
-  let dragState=null;
-  const fromMain=event=>window&&!window.isDestroyed()&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&event.senderFrame.url===page;
+  const targetForDrag=event=>{
+    for(const win of [window,widget]){
+      if(win&&!win.isDestroyed()&&event.sender===win.webContents&&event.senderFrame===win.webContents.mainFrame&&event.senderFrame.url===page)return win;
+    }
+    return null;
+  };
   ipcMain.on('limits:drag-start',event=>{
-    if(!fromMain(event))return;
+    const target=targetForDrag(event);
+    if(!target)return;
     const pt=screen.getCursorScreenPoint();
-    const b=window.getBounds();
-    dragState={sx:pt.x,sy:pt.y,bx:b.x,by:b.y,w:b.width,h:b.height};
+    const b=target.getBounds();
+    dragState={target,sx:pt.x,sy:pt.y,bx:b.x,by:b.y,w:b.width,h:b.height};
   });
   ipcMain.on('limits:drag-move',event=>{
-    if(!dragState||!fromMain(event))return;
+    const target=targetForDrag(event);
+    if(!dragState||dragState.target!==target)return;
     const pt=screen.getCursorScreenPoint();
-    window.setBounds({x:dragState.bx+(pt.x-dragState.sx),y:dragState.by+(pt.y-dragState.sy),width:dragState.w,height:dragState.h});
+    const nx=dragState.bx+(pt.x-dragState.sx);
+    const ny=dragState.by+(pt.y-dragState.sy);
+    if(process.platform==='darwin')target.setPosition(nx,ny,false);
+    else target.setBounds({x:nx,y:ny,width:dragState.w,height:dragState.h});
   });
   ipcMain.on('limits:drag-end',event=>{
-    if(!fromMain(event))return;
+    const target=targetForDrag(event);
+    if(!dragState||dragState.target!==target)return;
     dragState=null;
+    if(target===widget&&!target.isDestroyed()){
+      const b=target.getBounds();
+      const area=areaForPoint(b);
+      const size=widgetSize(widgetVisibleCount(),area);
+      const clamped=clampToWorkArea({x:b.x,y:b.y},size,null,8);
+      if(clamped.x!==b.x||clamped.y!==b.y){
+        resizingWidget=true;
+        try{target.setBounds(clamped);}finally{setTimeout(()=>{resizingWidget=false;},120);}
+      }
+      prefs.position={x:clamped.x,y:clamped.y};
+      save().catch(()=>{});
+    }
   });
 
   screen.on('display-metrics-changed',()=>{

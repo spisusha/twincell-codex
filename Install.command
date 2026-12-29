@@ -62,6 +62,7 @@ if [ -e "$dest" ]; then
   osascript -e 'tell application "TwinCell Codex" to quit' >/dev/null 2>&1 || true
   sleep 1
   pkill -x "TwinCell Codex" >/dev/null 2>&1 || true
+  pkill -f "$dest/Contents/MacOS/" >/dev/null 2>&1 || true
   sleep 0.5
   resources="$dest/Contents/Resources"
   app="$resources/app"

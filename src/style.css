@@ -21,8 +21,6 @@ body{border-radius:29px;clip-path:inset(0 round 29px)}
 .filters{position:absolute;pointer-events:none}
 header,.head,.identity,.accounthead,.accountfoot,.sectionhead,.buttons,.fields,.stepper,.top,.actions,.headline,.sync,.pilltop,#manage{display:flex;align-items:center}
 header,.top,.accounthead,.accountfoot,.sectionhead,.pilltop{justify-content:space-between}
-header,.sectionhead,.pilltop,#whero{app-region:drag;-webkit-app-region:drag}
-.floating #frame,.floating #pill{app-region:drag;-webkit-app-region:drag}
 button,input,dialog,a,.stepper,.stepper-value,#code,.wchip,.manual-pick{app-region:no-drag;-webkit-app-region:no-drag}
 ::-webkit-scrollbar{width:7px;height:7px}
 ::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:999px;margin:6px 0}

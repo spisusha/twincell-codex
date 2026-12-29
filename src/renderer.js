@@ -589,18 +589,28 @@ $('route').onclick=async()=>{
   if(value)notice(value);
 };
 load();
-if(!floating){
-  let pendingDrag=null,dragging=false,dragPointer=null;
+{
+  let pendingDrag=null,dragging=false,dragPointer=null,suppressClickUntil=0;
   const endDrag=()=>{
     if(dragPointer!=null){try{document.documentElement.releasePointerCapture(dragPointer);}catch{}}
-    if(dragging)window.limits.dragEnd();
+    if(dragging){
+      window.limits.dragEnd();
+      suppressClickUntil=Date.now()+200;
+    }
     pendingDrag=null;dragging=false;dragPointer=null;
   };
+  document.addEventListener('click',e=>{
+    if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();}
+  },true);
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
-    if(e.clientX<=8||e.clientX>=window.innerWidth-8||e.clientY<=8||e.clientY>=window.innerHeight-8)return;
-    if(e.target.closest('button,input,a,label,.stepper,#code,header,.sectionhead'))return;
-    const scroller=e.target.closest('dialog,.manual-picks,main')||document.querySelector('main');
+    if(!floating&&(e.clientX<=8||e.clientX>=window.innerWidth-8||e.clientY<=8||e.clientY>=window.innerHeight-8))return;
+    if(floating){
+      if(e.target.closest('.pilltop button,input,a'))return;
+    }else{
+      if(e.target.closest('button,input,a,label,.stepper,#code'))return;
+    }
+    const scroller=e.target.closest('dialog,.manual-picks,.wchips,main')||(floating?null:document.querySelector('main'));
     if(scroller&&scroller.scrollHeight>scroller.clientHeight){
       const rect=scroller.getBoundingClientRect();
       if(e.clientX>=rect.right-14&&e.clientX<=rect.right)return;
@@ -609,9 +619,8 @@ if(!floating){
   });
   window.addEventListener('pointermove',e=>{
     if(!pendingDrag||e.pointerId!==pendingDrag.id)return;
-    if((e.buttons&1)===0){endDrag();return;}
     if(!dragging){
-      if(Math.hypot(e.screenX-pendingDrag.x,e.screenY-pendingDrag.y)<3)return;
+      if(Math.hypot(e.screenX-pendingDrag.x,e.screenY-pendingDrag.y)<4)return;
       dragging=true;
       dragPointer=e.pointerId;
       try{document.documentElement.setPointerCapture(dragPointer);}catch{}
