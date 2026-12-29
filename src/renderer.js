@@ -579,11 +579,11 @@ if(!floating){
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     if(e.clientX<=8||e.clientX>=window.innerWidth-8||e.clientY<=8||e.clientY>=window.innerHeight-8)return;
-    if(e.target.closest('button,input,a,label,dialog,.stepper,#code,header,.sectionhead'))return;
-    const scroller=document.querySelector('main');
+    if(e.target.closest('button,input,a,label,.stepper,#code,header,.sectionhead'))return;
+    const scroller=e.target.closest('dialog,.manual-picks,main')||document.querySelector('main');
     if(scroller&&scroller.scrollHeight>scroller.clientHeight){
       const rect=scroller.getBoundingClientRect();
-      if(e.clientX>=rect.right-12&&e.clientX<=rect.right)return;
+      if(e.clientX>=rect.right-14&&e.clientX<=rect.right)return;
     }
     pendingDrag={x:e.screenX,y:e.screenY,id:e.pointerId};
   });
