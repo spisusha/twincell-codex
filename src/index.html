@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TwinCell Codex</title><link rel="stylesheet" href="style.css"></head>
+<body data-mode="glass">
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" class="filters" aria-hidden="true"><defs>
+<filter id="lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feImage id="map" width="100%" height="100%" preserveAspectRatio="none" result="offsets"/>
+<feDisplacementMap id="bend" in="SourceGraphic" in2="offsets" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+</filter></defs></svg>
+<div id="frame" class="surface">
+<header>
+<div class="headline"><svg class="logomark" viewBox="0 0 128 128" fill="none"><defs><linearGradient id="lmBg" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#1c2f59"/><stop offset="1" stop-color="#0c1326"/></linearGradient><linearGradient id="lmRim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".62"/><stop offset=".5" stop-color="#9ad7ff" stop-opacity=".22"/><stop offset="1" stop-color="#80f2d4" stop-opacity=".48"/></linearGradient><linearGradient id="lmL" x1="0.2" y1="0" x2="0.8" y2="1"><stop stop-color="#b8fff0"/><stop offset=".5" stop-color="#80f2d4"/><stop offset="1" stop-color="#4fd9ba"/></linearGradient><linearGradient id="lmR" x1="0.2" y1="0" x2="0.8" y2="1"><stop stop-color="#cdeaff"/><stop offset=".5" stop-color="#9ad7ff"/><stop offset="1" stop-color="#69b3f5"/></linearGradient></defs><rect x="4" y="4" width="120" height="120" rx="30" fill="url(#lmBg)" stroke="url(#lmRim)" stroke-width="2.8"/><rect x="26" y="22" width="30" height="84" rx="15" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".4" stroke-width="2.4"/><rect x="72" y="22" width="30" height="84" rx="15" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".4" stroke-width="2.4"/><rect x="26" y="42" width="30" height="64" rx="15" fill="url(#lmL)"/><rect x="72" y="70" width="30" height="36" rx="15" fill="url(#lmR)"/><path d="M32 36Q32 28 41 28M78 36Q78 28 87 28" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/></svg><h1>TwinCell</h1></div>
+<div class="actions">
+<button class="icon" title="Оформление и настройки виджета" id="looks" data-symbol="looks"></button>
+<button class="icon" title="Показать или скрыть виджет" id="widget" data-symbol="widget" aria-pressed="false"></button>
+<button class="icon" title="Обновить" id="refresh" data-symbol="refresh"></button>
+<button id="add" class="primary" data-symbol="plus">Аккаунт</button>
+<button class="icon" id="minimize" title="Свернуть" data-symbol="minus"></button>
+<button class="icon" id="hide" title="Скрыть в трей" data-symbol="close"></button>
+</div></header>
+<div id="notice" role="status" hidden></div>
+<div class="sectionhead"><span class="sync"><i></i><span id="mode"></span></span><button id="global" data-symbol="rules"><span id="rule"></span></button></div>
+<main><section id="login" hidden><h2>Вход в ChatGPT</h2><p id="prompt"></p><strong id="code"></strong><button id="cancelLogin">Отменить вход</button></section>
+<div id="accounts"></div></main>
+<div id="pill" hidden>
+<div class="pilltop"><img src="icon.png" width="18" height="18" alt=""><b id="nickname"></b><button class="icon" id="widgetSettings" title="Настройки виджета" data-symbol="rules"></button><button class="icon" id="open" title="Открыть TwinCell Codex" data-symbol="expand"></button><button class="icon" id="dismiss" title="Скрыть виджет" data-symbol="close"></button></div>
+<div id="whero"></div>
+<div class="wchips" hidden></div></div></div>
+<dialog id="appearance">
+<h2>Оформление</h2>
+<div class="buttons themes"><button id="glass">Liquid Glass</button><button id="solid">Без стекла</button></div>
+<p id="effect"></p>
+<div class="buttons"><button id="wall">Сменить обои</button><button id="float">Виджет</button></div>
+<div class="widget-row-setting">
+<label for="widgetCount">Аккаунтов в виджете (1-10)</label>
+<div class="stepper stepper-sm">
+<button type="button" id="widgetCountDown" class="icon" data-symbol="minus" aria-label="Меньше аккаунтов в виджете"></button>
+<div class="stepper-value"><input id="widgetCount" type="number" min="1" max="10" step="1" value="3"></div>
+<button type="button" id="widgetCountUp" class="icon" data-symbol="plus" aria-label="Больше аккаунтов в виджете"></button>
+</div></div>
+<div class="widget-filter-box">
+<span class="filter-label">Какие аккаунты показывать в виджете</span>
+<div class="filter-tabs" role="group" aria-label="Фильтр виджета">
+<button type="button" data-wfilter="all">Все</button>
+<button type="button" data-wfilter="available">Свободные</button>
+<button type="button" data-wfilter="blocked">На лимите</button>
+<button type="button" data-wfilter="manual">Вручную</button>
+</div>
+<div id="manualPicks" class="manual-picks" hidden></div>
+</div>
+<div class="buttons"><button id="resetWidget">Вернуть виджет на экран</button><button id="autostartBtn">Автозапуск: Вкл</button></div>
+<p id="key"></p><div class="divider"></div>
+<h3>Переключение</h3>
+<p id="linked"></p>
+<div class="buttons"><button id="advanced">Для интеграции</button><button class="primary" id="done">Готово</button></div>
+</dialog>
+<dialog id="connect"><h2>Добавить аккаунт</h2><p>Откроется страница OpenAI. Проверь, какой аккаунт выбран в браузере.</p>
+<div class="buttons"><button id="browser" class="primary" title="Основной быстрый вход через браузер">Войти через ChatGPT</button><button id="device" title="Запасной вход через одноразовый код (удобно для инкогнито или другого устройства)">Войти по коду</button></div>
+<p>Повторный вход в тот же аккаунт обновит его сессию без дублей.</p>
+<button id="stopConnect">Отмена</button></dialog>
+<template id="card">
+<article class="card">
+<div class="accounthead"><div class="identity"><div class="avatar">C</div><div><h3></h3><span class="plan"></span></div></div>
+<span class="active" hidden>Текущий</span>
+<button type="button" class="select-btn" hidden>Выбрать</button>
+<button class="dots" title="Настройки аккаунта" aria-label="Настройки аккаунта">•••</button></div>
+<div class="quotas"></div>
+<div class="accountfoot"><span class="checked"></span><span class="credits"></span><button class="redeem" data-symbol="reset">Применить сброс</button></div>
+<p class="error" hidden></p>
+</article></template>
+<dialog id="settings" aria-labelledby="heading">
+<form id="preferences">
+<h2 id="heading">Автопереход</h2>
+<p id="who"></p>
+<p>При достижении любого порога следующий запрос перейдёт на другой доступный аккаунт.</p>
+<div class="fields">
+<div><label for="fiveHour">5 часов</label><div class="stepper">
+<button type="button" class="icon" data-symbol="minus" data-change="-1" aria-label="Уменьшить порог за 5 часов"></button>
+<div class="stepper-value"><input id="fiveHour" type="number" min="1" max="100" step="1" required><span>%</span></div>
+<button type="button" id="fiveHourUp" class="icon" data-symbol="plus" data-change="1" aria-label="Увеличить порог за 5 часов"></button>
+</div></div>
+<div><label for="weekly">7 дней</label><div class="stepper">
+<button type="button" class="icon" data-symbol="minus" data-change="-1" aria-label="Уменьшить порог за 7 дней"></button>
+<div class="stepper-value"><input id="weekly" type="number" min="1" max="100" step="1" required><span>%</span></div>
+<button type="button" id="weeklyUp" class="icon" data-symbol="plus" data-change="1" aria-label="Увеличить порог за 7 дней"></button>
+</div></div>
+</div>
+<p id="scope"></p><p id="preview"></p><p class="error" id="settingsError" role="alert" hidden></p>
+<div class="buttons"><button type="button" id="inherit">Вернуть общие</button><button type="button" id="cancel">Отмена</button><button class="primary" id="save">Сохранить</button></div>
+<div id="manage"><button type="button" id="toggle"></button><button type="button" id="remove" class="danger">Удалить подключение</button></div>
+</form>
+</dialog>
+<dialog id="integration" aria-labelledby="integrationTitle">
+<h2 id="integrationTitle">Подключение других программ</h2>
+<p>Если хочешь отправлять запросы через новое приложение, другой программе понадобятся локальный адрес и ключ. Они действуют до выхода из приложения. Не передавай ключ другим людям.</p>
+<p>Копирование не меняет настройки Codex. Для просмотра лимитов ключ не нужен.</p>
+<div class="buttons"><button id="closeIntegration">Закрыть</button><button id="route" class="primary">Скопировать адрес и ключ</button></div>
+</dialog>
+<script type="module" src="optics.js"></script><script src="renderer.js"></script></body></html>

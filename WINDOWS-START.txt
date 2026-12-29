@@ -1,0 +1,25 @@
+TwinCell Codex - установка и запуск на Windows 10 / 11
+
+1. Если Node.js ещё не установлен, выполни один раз в PowerShell:
+   winget install OpenJS.NodeJS.LTS
+   (после установки перезапусти терминал).
+
+2. Скачай репозиторий и запусти установщик:
+   git clone https://github.com/spisusha/twincell-codex.git
+   cd twincell-codex
+   .\Install-Windows.ps1
+   (или дважды кликни Install-Windows.cmd в папке проекта).
+
+3. Скрипт установит Electron, соберёт dist\windows\TwinCell Codex.exe, создаст ярлык на рабочем столе и запустит приложение.
+   - Если Codex уже установлен на ПК - повторно ничего не скачивает.
+   - Если Codex CLI ещё нет - автоматически установит официальный @openai/codex.
+
+4. Нажми «+ Аккаунт» -> «Войти через ChatGPT» и добавь свои аккаунты.
+   TwinCell Codex сам пропишет ~/.codex/config.toml и ~/.codex/auth.json - Codex CLI, Codex Desktop и любые агенты (включая Antigravity) сразу заработают с автопереключением аккаунтов.
+
+5. Обновление с GitHub позже:
+   git pull
+   .\Install-Windows.ps1
+
+Горячая клавиша виджета: Ctrl + Shift + L. Полный выход: правой кнопкой по значку TwinCell возле часов (в трее) -> «Выйти».
+Токены шифруются Windows DPAPI и хранятся только локально в %APPDATA%\TwinCell-Codex.

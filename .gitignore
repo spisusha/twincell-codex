@@ -1,0 +1,15 @@
+node_modules/
+dist/
+artifacts/
+old-install-before.json
+*.log
+*.tmp
+*.bak
+.env*
+auth.json
+credentials.dat
+display.json
+profiles/
+state.json
+Codex-Limits-Mac.zip
+TwinCell-Codex-Mac.zip

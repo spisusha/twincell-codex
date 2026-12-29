@@ -1,0 +1,23 @@
+TwinCell Codex - установка и запуск на macOS 13+
+
+1. Установка из GitHub (Node.js не нужен):
+   git clone https://github.com/spisusha/twincell-codex.git
+   cd twincell-codex
+   ./Install.command
+   (Или распакуй TwinCell-Codex-Mac.zip и дважды кликни Install.command.)
+
+2. Установщик загрузит Electron с проверкой контрольной суммы.
+   - Если Codex CLI или Codex.app уже стоят - повторно скачивать Codex он не станет.
+   - Если Codex ещё не установлен - установщик сам скачает официальный Codex CLI (с проверкой SHA-512) и подключит команду `codex` в ~/.local/bin/codex.
+   Готовое приложение появится в ~/Applications/TwinCell Codex.app и откроется само.
+
+3. При первом запуске macOS один раз спросит доступ к Связке ключей (Keychain) - нажми «Всегда разрешать».
+
+4. Нажми «+ Аккаунт» -> «Войти через ChatGPT» и добавь свои аккаунты.
+   Отдельно входить в Codex CLI / Codex Desktop / агенты не нужно: TwinCell Codex сам настроит ~/.codex/config.toml и ~/.codex/auth.json.
+
+5. Обновление с GitHub позже (за ~2 секунды):
+   git pull && ./Install.command
+
+Горячая клавиша виджета: ⌘ Shift L. Полный выход: через значок TwinCell в верхней строке меню -> «Выйти».
+Токены шифруются Keychain и хранятся только локально в ~/Library/Application Support/TwinCell-Codex.
