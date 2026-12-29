@@ -58,7 +58,7 @@ fi
 
 # Fast in-place update if TwinCell Codex.app is already installed
 if [ -e "$dest" ]; then
-  echo "Обновление установленного TwinCell Codex в $dest…"
+  echo "Обновление установленного TwinCell Codex в ${dest}..."
   osascript -e 'tell application "TwinCell Codex" to quit' >/dev/null 2>&1 || true
   sleep 1
   pkill -x "TwinCell Codex" >/dev/null 2>&1 || true
