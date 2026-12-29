@@ -188,6 +188,20 @@ function resetTime(timestamp,compact=false){
     (hours?hours+' ч ':'')+minutes+' мин '+secs+' с';
 }
 
+function chipResetTime(timestamp){
+  if(!timestamp)return '';
+  const seconds=Math.ceil((timestamp-Date.now())/1000);
+  if(seconds<=0)return 'сброс…';
+  const days=Math.floor(seconds/86400);
+  const hours=Math.floor(seconds/3600)%24;
+  const minutes=Math.floor(seconds/60)%60;
+  const secs=seconds%60;
+  if(days>0)return days+'д '+hours+'ч';
+  if(hours>0)return hours+'ч '+minutes+'м';
+  if(minutes>0)return minutes+'м '+secs+'с';
+  return secs+'с';
+}
+
 function tick(){
   for(const el of document.querySelectorAll('.checked')){
     const checked=Number(el.dataset.checked);
@@ -197,6 +211,7 @@ function tick(){
   }
   for(const el of document.querySelectorAll('.reset'))el.textContent=resetTime(Number(el.dataset.at),false);
   for(const el of document.querySelectorAll('.hero-time'))el.textContent=resetTime(Number(el.dataset.at),true);
+  for(const el of document.querySelectorAll('.wchip-time'))el.textContent=chipResetTime(Number(el.dataset.at));
 }
 
 function quota(label,w,threshold){
@@ -325,9 +340,13 @@ function chipBar(label,w,threshold){
   nums.className='wchip-nums';
   const lbl=document.createElement('span');
   lbl.textContent=label;
+  const time=document.createElement('span');
+  time.className='wchip-time';
+  time.dataset.at=w?.resetAt||'';
+  if(w?.resetAt)time.title='Сброс: '+new Date(w.resetAt).toLocaleString('ru');
   const val=document.createElement('strong');
   val.textContent=used!=null?Math.round(used)+'%':'—';
-  nums.append(lbl,val);
+  nums.append(lbl,time,val);
   const track=document.createElement('div');
   track.className='track'+(used!=null&&used>=threshold?' red':used!=null&&used>=Math.min(70,threshold-2)?' yellow':'');
   const fill=document.createElement('div');

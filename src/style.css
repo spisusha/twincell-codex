@@ -171,8 +171,9 @@ dialog p,#login p{font-size:13px;color:var(--mute);margin:12px 0;line-height:1.5
 .wdot.red{background:#ff8b89}
 .wchip-bars{display:flex;flex-direction:column;gap:4px;width:100%}
 .wchip-bar{display:flex;flex-direction:column;gap:2px;width:100%}
-.wchip-nums{display:flex;justify-content:space-between;align-items:baseline;font-size:9.5px;color:var(--mute);width:100%;line-height:1.1}
-.wchip-nums strong{font-size:10px;font-weight:600;color:#f4f7ff}
+.wchip-nums{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:3px;font-size:9.5px;color:var(--mute);width:100%;line-height:1.15}
+.wchip-time{font-size:8.5px;color:var(--soft);opacity:.88;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wchip-nums strong{font-size:10px;font-weight:600;color:#f4f7ff;text-align:right}
 .wchip .track{height:3px;margin:0;width:100%}
 .wempty{text-align:center;font-size:11.5px;color:var(--mute);padding:16px 8px}
 body[data-mode="solid"] #scene{display:none}
