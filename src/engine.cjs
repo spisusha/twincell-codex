@@ -48,7 +48,7 @@ class Engine {
         if(/^(?:[0-9a-f-]{36}|mail-[0-9a-f]{64})$/.test(key))this.custom.set(key,thresholds(value));
       }
       this.rows=(data.accounts??[])
-        .filter(a=>/^[0-9a-f-]{36}$/.test(a.id))
+        .filter(a=>/^[0-9a-f-]{36}$/.test(a.id)&&!(a.name==='Новый аккаунт'&&!this.store.get(a.id)))
         .map(a=>({
           id:a.id,
           name:String(a.name??'Codex').slice(0,240),
@@ -211,7 +211,7 @@ class Engine {
 
   async beginLogin(type='chatgpt'){
     if(!['chatgpt','chatgptDeviceCode'].includes(type))throw Error('Неизвестный способ входа');
-    if(this.pendingLogin)throw Error('Сначала завершите текущий вход');
+    if(this.pendingLogin)await this.cancelLogin();
     const row={id:randomUUID(),name:'Новый аккаунт',enabled:true,loginRequired:true};
     this.rows.push(row);
     this.pendingLogin={id:row.id,expiresAt:Date.now()+15*60000};
@@ -274,7 +274,7 @@ class Engine {
     const login=this.pendingLogin;
     if(!login)return;
     this.pendingLogin=null;
-    if(typeof login.cancel==='function')login.cancel();
+    if(typeof login.cancel==='function')await Promise.resolve(login.cancel()).catch(()=>{});
     const row=this.rows.find(a=>a.id===login.id);
     const rpc=await this.workers.get(login.id)?.catch(()=>null);
     if(login.loginId)await rpc?.call('account/login/cancel',{loginId:login.loginId}).catch(()=>{});
@@ -472,14 +472,16 @@ class Engine {
 
   snapshot(){
     const now=Date.now();
-    const accounts=this.rows.map(row=>{
-      const {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error}=row;
-      const limits=this.limits(row);
-      const blockedReason=ineligibleReason(row,limits,now,{ui:true});
-      return {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error,limits,
-        custom:limits!==this.defaults,active:this.activeId===id,
-        selected:this.preferredId===id,blockedReason};
-    });
+    const accounts=this.rows
+      .filter(row=>row.id!==this.pendingLogin?.id)
+      .map(row=>{
+        const {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error}=row;
+        const limits=this.limits(row);
+        const blockedReason=ineligibleReason(row,limits,now,{ui:true});
+        return {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error,limits,
+          custom:limits!==this.defaults,active:this.activeId===id,
+          selected:this.preferredId===id,blockedReason};
+      });
     return {
       accounts,
       defaults:this.defaults,
@@ -521,8 +523,9 @@ class Engine {
   }
 
   async remove(id){
+    if(this.pendingLogin?.id===id){await this.cancelLogin();return;}
     const row=this.rows.find(a=>a.id===id);
-    if(!row||this.pendingLogin?.id===id)throw Error('Дождись завершения входа');
+    if(!row)throw Error('Аккаунт не найден');
     if(row.resetting||this.inFlight.has(id))throw Error('Дождитесь обновления');
     await this.stopWorker(id,true);
     await this.store.delete(id).catch(()=>{});

@@ -434,8 +434,9 @@ async function start(){
   });
   handle('select',async id=>{const snap=await engine.select(id);resizeWidget();broadcastState();return snap;},true);
   handle('refresh',async()=>{await engine.refresh();resizeWidget();broadcastState();return engine.snapshot();});
-  handle('login',async type=>{const login=await engine.beginLogin(type);try{await shell.openExternal(login.url);}catch{await engine.cancelLogin();throw Error('Не удалось открыть браузер');}return true;});
-  handle('cancel-login',()=>engine.cancelLogin());
+  handle('login',async type=>{const login=await engine.beginLogin(type);broadcastState();try{await shell.openExternal(login.url);}catch{await engine.cancelLogin();broadcastState();throw Error('Не удалось открыть браузер');}return true;});
+  handle('reopen-login',async()=>{const url=engine.pendingLogin?.url;if(!url)throw Error('Активного входа нет');await shell.openExternal(url);return true;});
+  handle('cancel-login',async()=>{await engine.cancelLogin();broadcastState();});
   handle('configure',async(id,values)=>{await engine.configure(id,values);broadcastState();return engine.snapshot();});
   handle('enabled',async(id,enabled)=>{await engine.setEnabled(id,enabled);broadcastState();});
   handle('remove',async id=>{

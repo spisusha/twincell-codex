@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('limits',Object.freeze({
  showAppearance:()=>ipcRenderer.invoke('limits:show-appearance'),
  style:(theme,wall)=>ipcRenderer.invoke('limits:style',theme,wall),
  select:id=>ipcRenderer.invoke('limits:select',id),
- login:type=>ipcRenderer.invoke('limits:login',type),cancelLogin:()=>ipcRenderer.invoke('limits:cancel-login'),
+ login:type=>ipcRenderer.invoke('limits:login',type),reopenLogin:()=>ipcRenderer.invoke('limits:reopen-login'),cancelLogin:()=>ipcRenderer.invoke('limits:cancel-login'),
  configure:(id,values)=>ipcRenderer.invoke('limits:configure',id,values),
  enabled:(id,value)=>ipcRenderer.invoke('limits:enabled',id,value),remove:id=>ipcRenderer.invoke('limits:remove',id),
  reset:id=>ipcRenderer.invoke('limits:reset',id),

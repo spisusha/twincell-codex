@@ -423,8 +423,8 @@ function card(row,heroActiveId){
     const blocked=Boolean(row.blockedReason);
     selectBtn.classList.toggle('blocked',blocked);
     selectBtn.textContent=blocked?shortBlockLabel(row):'Выбрать';
-    selectBtn.title=blocked?row.blockedReason:'Переключиться на этот аккаунт';
-    selectBtn.onclick=()=>selectAccount(row);
+    selectBtn.title=row.loginRequired?'Открыть вход для повторной авторизации':blocked?row.blockedReason:'Переключиться на этот аккаунт';
+    selectBtn.onclick=()=>row.loginRequired?addAccount():selectAccount(row);
   }else{
     selectBtn.hidden=true;
   }
@@ -497,7 +497,7 @@ function draw(snapshot,force=false){
   }
   $('login').hidden=!snapshot.pendingLogin;
   $('code').textContent=snapshot.pendingLogin?.code||'';
-  $('prompt').textContent=snapshot.pendingLogin?.code?'Введи в браузере код устройства':'Заверши вход в открывшемся браузере';
+  $('prompt').textContent=snapshot.pendingLogin?.code?'Введи в браузере код устройства':'Заверши вход в открывшемся браузере или нажми «Открыть браузер снова»';
   $('rule').textContent='Автопереход: '+describe(snapshot.defaults);
   $('linked').textContent='Основной переключатель активен (127.0.0.1:'+(snapshot.routerPort||'64912')+'). Аккаунтов: '+rows.length+'. Токены зашифрованы локально и обновляются автоматически.';
   $('mode').textContent=snapshot.ready===false?'Загрузка…':rows.some(a=>a.error||a.loginRequired)?'Проверь подключения':rows.length?'Автообновление':'Нет аккаунтов';
@@ -579,6 +579,7 @@ for(const [id,type] of [['browser','chatgpt'],['device','chatgptDeviceCode']])$(
  await operation(()=>window.limits.login(type));await load(true);
 };
 $('add').onclick=addAccount;
+$('reopenLogin').onclick=async()=>{await operation(()=>window.limits.reopenLogin());};
 $('cancelLogin').onclick=async()=>{await operation(()=>window.limits.cancelLogin());await load(true);};
 $('advanced').onclick=()=>{$('appearance').close();$('integration').showModal();};
 $('closeIntegration').onclick=()=>$('integration').close();

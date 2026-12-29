@@ -162,12 +162,18 @@ async function startBrowserOAuth({onComplete,fetchImpl=fetch}={}){
       if(onComplete)onComplete({ok:false,error:error.message});
     }
   });
-  const close=()=>{try{server.close();}catch{}};
+  const close=()=>new Promise(resolve=>{
+    try{
+      if(!server.listening){resolve();return;}
+      server.close(()=>resolve());
+      server.closeAllConnections?.();
+    }catch{resolve();}
+  });
   await new Promise((resolve,reject)=>{
     server.once('error',reject);
     server.listen(1455,'127.0.0.1',resolve);
   });
-  return {url:url.href,cancel:()=>{settled=true;close();}};
+  return {url:url.href,cancel:()=>{settled=true;return close();}};
 }
 
 class CredentialStore {

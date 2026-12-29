@@ -56,7 +56,20 @@ test('browser login only accepts official HTTPS hosts, cleans up rejected or can
  url='https://auth.openai.com/path';
  await e.beginLogin();
  assert(e.pendingLogin);
+ // Ghost placeholder row must stay hidden in UI snapshot while login is pending
+ assert.equal(e.snapshot().accounts.length,0);
  assert(!JSON.stringify(e.snapshot()).includes('/path'));
+ // Starting a fresh login while previous one was abandoned cancels old one cleanly without blocking
+ const firstId=e.pendingLogin.id;
+ await e.beginLogin();
+ assert(e.pendingLogin&&e.pendingLogin.id!==firstId);
+ assert.equal(e.rows.length,1);
+ // Calling remove() on a pending login id cancels it cleanly instead of throwing
+ await e.remove(e.pendingLogin.id);
+ assert.equal(e.rows.length,0);
+ assert.equal(e.pendingLogin,null);
+ // Standard cancelLogin still works
+ await e.beginLogin();
  await e.cancelLogin();
  assert.equal(e.rows.length,0);
  assert.equal(e.pendingLogin,null);
