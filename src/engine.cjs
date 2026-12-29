@@ -17,6 +17,7 @@ class Engine {
     this.routerPort=options.routerPort??0;
     this.nativeAuth=options.nativeAuth===true;
     this.syncCodexAuth=options.syncCodexAuth===true;
+    this.retryDelayMs=Number.isFinite(options.retryDelayMs)?options.retryDelayMs:1200;
     this.fetchImpl=options.fetchImpl??fetch;
     this.onChange=options.onChange??(()=>{});
     this.store=new CredentialStore(root,options.cryptoBridge??null);
@@ -360,16 +361,26 @@ class Engine {
 
   async readQuota(row){
     if(this.store.get(row.id)){
-      try{
+      const fetchOnce=async()=>{
         let auth=await this.credentials(row.id);
-        let usage;
         try{
-          usage=await fetchWhamUsage(auth,{fetchImpl:this.fetchImpl});
+          return await fetchWhamUsage(auth,{fetchImpl:this.fetchImpl});
         }catch(error){
           if(error.authError){
             auth=await this.ensureFreshStoredToken(row.id,true);
-            usage=await fetchWhamUsage(auth,{fetchImpl:this.fetchImpl});
-          }else throw error;
+            return await fetchWhamUsage(auth,{fetchImpl:this.fetchImpl});
+          }
+          throw error;
+        }
+      };
+      try{
+        let usage;
+        try{
+          usage=await fetchOnce();
+        }catch(firstError){
+          if(firstError.permanent)throw firstError;
+          if(this.retryDelayMs>0)await new Promise(r=>setTimeout(r,this.retryDelayMs));
+          usage=await fetchOnce();
         }
         if(usage.email){row.name=usage.email;row.email=usage.email;}
         Object.assign(row,{
@@ -388,7 +399,9 @@ class Engine {
         row.failures=(row.failures??0)+1;
         row.lastAttempt=Date.now();
         if(error.permanent){row.loginRequired=true;row.error='Сеанс истёк - войди заново';}
-        else row.error='Не удалось обновить лимиты';
+        else if(error.name==='TimeoutError'||error.name==='AbortError')row.error='OpenAI не ответил вовремя (таймаут)';
+        else if(error.status)row.error='OpenAI временно вернул ошибку ('+error.status+')';
+        else row.error='Нет соединения с OpenAI';
         this.emit();
         return;
       }
@@ -445,7 +458,8 @@ class Engine {
       const delay=refreshDelay(a,lim,active,now);
       const age=now-(a.checkedAt||0);
       if(routing&&!a.error){
-        const maxAge=nearLimit(a,lim,5)?3000:30000;
+        const isCurrent=a.id===this.activeId||a.id===this.preferredId;
+        const maxAge=nearLimit(a,lim,5)?3000:isCurrent||!a.quota?30000:90000;
         if(age>=maxAge)return this.check(a);
       }
       if(force||this.inFlight.has(a.id)||now-Math.max(a.checkedAt??0,a.lastAttempt??0)>=delay)return this.check(a);

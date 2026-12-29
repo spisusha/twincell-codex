@@ -237,3 +237,28 @@ test('direct wham/usage polling works with zero codex.exe workers for any number
  assert.equal(engine.rows[0].quota.fiveHour.used,22);
  assert.equal(engine.workers.size,0);
 });
+test('readQuota retries a single transient network glitch silently without marking account errored',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'limits-retry-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ let calls=0;
+ const engine=new Engine(dir,{
+  retryDelayMs:0,
+  fetchImpl:async()=>{
+   calls++;
+   if(calls===1)return new Response('bad gateway',{status:502});
+   return new Response(JSON.stringify({
+    email:'retry@example.org',account_id:'ws-r',plan_type:'plus',
+    rate_limit:{allowed:true,limit_reached:false,primary_window:{used_percent:0,limit_window_seconds:18000,reset_at:Math.floor((Date.now()+18000000)/1000)},secondary_window:{used_percent:16,limit_window_seconds:604800,reset_at:Math.floor((Date.now()+86400000)/1000)}},
+    rate_limit_reset_credits:{available_count:0},
+   }),{status:200,headers:{'content-type':'application/json'}});
+  },
+ });
+ t.after(()=>engine.close());
+ const id=randomUUID();
+ engine.rows=[{id,name:'retry@example.org',email:'retry@example.org',enabled:true}];
+ await engine.store.set(id,{accessToken:'at-r',refreshToken:'rt-r',accountId:'ws-r',expiresAt:Date.now()+3600000});
+ await engine.refresh();
+ assert.equal(calls,2);
+ assert.equal(engine.rows[0].error,null);
+ assert.equal(engine.rows[0].quota.fiveHour.used,0);
+});
