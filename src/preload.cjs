@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('limits',Object.freeze({
  select:id=>ipcRenderer.invoke('limits:select',id),
  login:type=>ipcRenderer.invoke('limits:login',type),reopenLogin:()=>ipcRenderer.invoke('limits:reopen-login'),cancelLogin:()=>ipcRenderer.invoke('limits:cancel-login'),
  configure:(id,values)=>ipcRenderer.invoke('limits:configure',id,values),
+ configureWarmup:(id,values)=>ipcRenderer.invoke('limits:configure-warmup',id,values),
+ warmupNow:id=>ipcRenderer.invoke('limits:warmup-now',id),
  enabled:(id,value)=>ipcRenderer.invoke('limits:enabled',id,value),remove:id=>ipcRenderer.invoke('limits:remove',id),
  reset:id=>ipcRenderer.invoke('limits:reset',id),
  copyRoute:()=>ipcRenderer.invoke('limits:copy-route'),

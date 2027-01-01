@@ -13,7 +13,8 @@ const shapes={
  reset:'M4 5v6h6M4 10a8 8 0 1 1 1 7',
  looks:'M12 3a9 9 0 0 0 0 18h1a2.5 2.5 0 0 0 2-4c-1-2 0-3 2-3h1a4 4 0 0 0 4-4c0-4-5-7-10-7ZM7 11h.5M11 7h.5M16 8h.5',
  widget:'M3 5h8v8H3ZM15 5h6v5h-6ZM3 17h8v2H3ZM15 14h6v5h-6Z',
- minus:'M5 12h14',close:'M6 6l12 12M6 18 18 6'
+ minus:'M5 12h14',close:'M6 6l12 12M6 18 18 6',
+ bolt:'M13 2 4 14h7l-1 8 9-12h-7l1-8Z'
 };
 function icon(k){
  const ns='http://www.w3.org/2000/svg';
@@ -209,9 +210,9 @@ function tick(){
     el.textContent=!checked?'Ещё не проверено':age<1?'Проверено сейчас':'Проверено '+
       (age<60?age+' с':age<3600?Math.floor(age/60)+' мин':Math.floor(age/3600)+' ч')+' назад';
   }
-  for(const el of document.querySelectorAll('.reset'))el.textContent=resetTime(Number(el.dataset.at),false);
-  for(const el of document.querySelectorAll('.hero-time'))el.textContent=resetTime(Number(el.dataset.at),true);
-  for(const el of document.querySelectorAll('.wchip-time'))el.textContent=chipResetTime(Number(el.dataset.at));
+  for(const el of document.querySelectorAll('.reset'))el.textContent=el.dataset.idle==='1'?'Не запущен':resetTime(Number(el.dataset.at),false);
+  for(const el of document.querySelectorAll('.hero-time'))el.textContent=el.dataset.idle==='1'?'Не запущен':resetTime(Number(el.dataset.at),true);
+  for(const el of document.querySelectorAll('.wchip-time'))el.textContent=el.dataset.idle==='1'?'ждёт':chipResetTime(Number(el.dataset.at));
 }
 
 function quota(label,w,threshold){
@@ -238,9 +239,11 @@ function quota(label,w,threshold){
   fill.style.width=(w?.used??0)+'%';
   track.append(fill);
   const reset=document.createElement('div');
-  reset.className='reset';
+  reset.className='reset'+(w?.idle?' is-idle':'');
   reset.dataset.at=w?.resetAt||'';
-  if(w?.resetAt)reset.title=new Date(w.resetAt).toLocaleString('ru');
+  reset.dataset.idle=w?.idle?'1':'';
+  if(w?.idle)reset.title='Окно сброса ещё не запущено — стартует после первого запроса';
+  else if(w?.resetAt)reset.title=new Date(w.resetAt).toLocaleString('ru');
   el.append(top,track,reset);
   return el;
 }
@@ -263,9 +266,11 @@ function heroMeter(label,w,threshold){
   fill.style.width=(w?.used??0)+'%';
   track.append(fill);
   const time=document.createElement('div');
-  time.className='hero-time';
+  time.className='hero-time'+(w?.idle?' is-idle':'');
   time.dataset.at=w?.resetAt||'';
-  if(w?.resetAt)time.title='Сброс: '+new Date(w.resetAt).toLocaleString('ru');
+  time.dataset.idle=w?.idle?'1':'';
+  if(w?.idle)time.title='Окно сброса ещё не запущено — стартует после первого запроса';
+  else if(w?.resetAt)time.title='Сброс: '+new Date(w.resetAt).toLocaleString('ru');
   el.append(top,track,time);
   return el;
 }
@@ -341,9 +346,11 @@ function chipBar(label,w,threshold){
   const lbl=document.createElement('span');
   lbl.textContent=label;
   const time=document.createElement('span');
-  time.className='wchip-time';
+  time.className='wchip-time'+(w?.idle?' is-idle':'');
   time.dataset.at=w?.resetAt||'';
-  if(w?.resetAt)time.title='Сброс: '+new Date(w.resetAt).toLocaleString('ru');
+  time.dataset.idle=w?.idle?'1':'';
+  if(w?.idle)time.title='Окно сброса ещё не запущено';
+  else if(w?.resetAt)time.title='Сброс: '+new Date(w.resetAt).toLocaleString('ru');
   const val=document.createElement('strong');
   val.textContent=used!=null?Math.round(used)+'%':'—';
   nums.append(lbl,time,val);
@@ -402,6 +409,15 @@ function selectWidgetAccountsLocal(rows,preferredId){
 function describe(limits){
   return limits.fiveHour===limits.weekly?limits.weekly+'%':'5 ч: '+limits.fiveHour+'%, 7 д: '+limits.weekly+'%';
 }
+function describeWarmup(w,weeklyOnly=false){
+  if(!w)return '';
+  const five=!weeklyOnly&&Boolean(w.fiveHour);
+  const week=Boolean(w.weekly);
+  if(five&&week)return 'Автостарт 5ч+7д';
+  if(five)return 'Автостарт 5ч';
+  if(week)return 'Автостарт 7д';
+  return '';
+}
 
 function card(row,heroActiveId){
   const el=$('card').content.firstElementChild.cloneNode(true);
@@ -410,8 +426,9 @@ function card(row,heroActiveId){
   find('h3').textContent=name;
   find('h3').title=name;
   find('.avatar').textContent=name.charAt(0).toUpperCase();
+  const warmTag=describeWarmup(row.warmup,row.quota?.weeklyOnly);
   find('.plan').textContent=[row.plan||'Тариф неизвестен',row.enabled?'':'Пауза',
-    row.custom?'Пороги '+describe(row.limits):''].filter(Boolean).join(', ');
+    row.custom?'Пороги '+describe(row.limits):'',warmTag].filter(Boolean).join(', ');
   const activeNow=row.id===heroActiveId&&!row.blockedReason;
   const badge=find('.active');
   badge.hidden=!activeNow;
@@ -436,6 +453,25 @@ function card(row,heroActiveId){
   checked.dataset.checked=row.checkedAt||'';
   checked.title=row.checkedAt?'Последняя проверка лимитов: '+new Date(row.checkedAt).toLocaleString('ru'):'';
   find('.credits').textContent='Сбросов: '+(row.resets??'—');
+  const hasIdle=(!row.quota?.weeklyOnly&&row.quota?.fiveHour?.idle===true)||row.quota?.weekly?.idle===true;
+  const warmBtn=find('.warmup-btn');
+  warmBtn.prepend(icon('bolt'));
+  const canWarm=hasIdle&&row.enabled&&!row.loginRequired&&!row.error;
+  warmBtn.hidden=!canWarm&&!row.warming;
+  warmBtn.disabled=Boolean(row.warming)||!canWarm;
+  if(row.warming)warmBtn.lastChild.textContent='Запуск…';
+  warmBtn.title='Отправить один минимальный запрос, чтобы таймер сброса запустился сейчас';
+  warmBtn.onclick=async()=>{
+    warmBtn.disabled=true;
+    const res=await operation(()=>window.limits.warmupNow(row.id));
+    if(res){
+      if(res.snapshot){sequence++;draw(res.snapshot,true);}
+      else await load(true);
+      notice('Таймер запущен ('+res.model+')');
+    }else{
+      await load(true);
+    }
+  };
   const button=find('.redeem');button.prepend(icon('reset'));
   button.disabled=!(row.resets>0)||!row.enabled||!!row.loginRequired||!!row.error;
   button.title=row.resets>0?'После подтверждения спишется один сброс':row.resets===0?'Нет доступных сбросов':'Данных о сбросах пока нет';
@@ -498,7 +534,8 @@ function draw(snapshot,force=false){
   $('login').hidden=!snapshot.pendingLogin;
   $('code').textContent=snapshot.pendingLogin?.code||'';
   $('prompt').textContent=snapshot.pendingLogin?.code?'Введи в браузере код устройства':'Заверши вход в открывшемся браузере или нажми «Открыть браузер снова»';
-  $('rule').textContent='Автопереход: '+describe(snapshot.defaults);
+  const globalWarm=describeWarmup(snapshot.warmupDefaults);
+  $('rule').textContent='Автопереход: '+describe(snapshot.defaults)+(globalWarm?' · '+globalWarm:'');
   $('linked').textContent='Основной переключатель активен (127.0.0.1:'+(snapshot.routerPort||'64912')+'). Аккаунтов: '+rows.length+'. Токены зашифрованы локально и обновляются автоматически.';
   $('mode').textContent=snapshot.ready===false?'Загрузка…':rows.some(a=>a.error||a.loginRequired)?'Проверь подключения':rows.length?'Автообновление':'Нет аккаунтов';
   $('mode').title='TwinCell Codex управляет переключением аккаунтов напрямую.';
@@ -517,19 +554,25 @@ function settings(row){
   if(!last||last.ready===false||busy)return;
   editing=row;
   const limits=row?.limits??last.defaults;
+  const warmup=row?.warmup??last.warmupDefaults??{fiveHour:false,weekly:false};
   $('heading').textContent=row?'Настройки аккаунта':'Автопереход для всех';
-  $('who').textContent=row?(row.email||row.name):'Общие пороги расхода';
+  $('who').textContent=row?(row.email||row.name):'Общие пороги и автозапуск';
   $('fiveHour').value=limits.fiveHour;
   $('weekly').value=limits.weekly;
   $('fiveHour').disabled=!!row?.quota?.weeklyOnly;
   $('fiveHour').closest('.stepper').querySelectorAll('button').forEach(b=>b.disabled=$('fiveHour').disabled);
+  $('warmupFiveHour').checked=!row?.quota?.weeklyOnly&&Boolean(warmup.fiveHour);
+  $('warmupFiveHour').disabled=!!row?.quota?.weeklyOnly;
+  $('warmupWeekly').checked=Boolean(warmup.weekly);
+  const globalWarm=describeWarmup(last.warmupDefaults);
+  const hasAnyCustom=Boolean(last.customCount||last.warmupCustomCount);
   $('scope').textContent=row?(row.quota?.weeklyOnly?'У этого аккаунта только недельный лимит. ':'')+
-    'Общие пороги: '+describe(last.defaults)+'. Изменения коснутся только этого аккаунта.':
-    'Применить ко всем текущим и будущим аккаунтам.'+(last.customCount?' Индивидуальные пороги будут заменены.':'');
+    'Общие настройки: '+describe(last.defaults)+(globalWarm?', '+globalWarm:'')+'. Изменения коснутся только этого аккаунта.':
+    'Применить ко всем текущим и будущим аккаунтам.'+(hasAnyCustom?' Индивидуальные настройки будут заменены.':'');
   $('preview').hidden=true;
   $('settingsError').hidden=true;
   $('manage').hidden=!row;
-  $('inherit').hidden=!row?.custom;
+  $('inherit').hidden=!(row?.custom||row?.warmupCustom);
   $('toggle').textContent=row?.enabled?'Приостановить':'Возобновить';
   $('toggle').title=row?.enabled?'Временно исключить аккаунт из переключения без удаления входа':'Вернуть аккаунт в работу';
   $('remove').title='Убрать аккаунт из приложения и стереть его токены на этом ПК';
@@ -537,15 +580,22 @@ function settings(row){
   $('settings').showModal();
 }
 
-async function configure(input){
-  const result=await operation(()=>window.limits.configure(editing?.id??null,input));
-  if(result){$('settings').close();sequence++;draw(result);notice('Пороги сохранены');}
+async function configure(limitsInput,warmupInput){
+  const targetId=editing?.id??null;
+  const r1=await operation(()=>window.limits.configure(targetId,limitsInput));
+  if(!r1)return;
+  const r2=await operation(()=>window.limits.configureWarmup(targetId,warmupInput));
+  const finalSnap=r2||r1;
+  $('settings').close();sequence++;draw(finalSnap,true);notice('Настройки сохранены');
 }
 $('preferences').onsubmit=event=>{
   event.preventDefault();
-  configure({fiveHour:$('fiveHour').valueAsNumber,weekly:$('weekly').valueAsNumber});
+  configure(
+    {fiveHour:$('fiveHour').valueAsNumber,weekly:$('weekly').valueAsNumber},
+    {fiveHour:$('warmupFiveHour').disabled?false:$('warmupFiveHour').checked,weekly:$('warmupWeekly').checked}
+  );
 };
-$('inherit').onclick=()=>configure(null);
+$('inherit').onclick=()=>configure(null,null);
 $('global').onclick=()=>settings(null);
 $('cancel').onclick=()=>$('settings').close();
 $('toggle').onclick=async()=>{

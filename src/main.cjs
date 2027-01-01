@@ -438,6 +438,8 @@ async function start(){
   handle('reopen-login',async()=>{const url=engine.pendingLogin?.url;if(!url)throw Error('Активного входа нет');await shell.openExternal(url);return true;});
   handle('cancel-login',async()=>{await engine.cancelLogin();broadcastState();});
   handle('configure',async(id,values)=>{await engine.configure(id,values);broadcastState();return engine.snapshot();});
+  handle('configure-warmup',async(id,values)=>{await engine.configureWarmup(id,values);broadcastState();return engine.snapshot();});
+  handle('warmup-now',async id=>{const res=await engine.warmupAccount(id,{manual:true});broadcastState();return {...res,snapshot:engine.snapshot()};});
   handle('enabled',async(id,enabled)=>{await engine.setEnabled(id,enabled);broadcastState();});
   handle('remove',async id=>{
     if(!engine.rows.some(a=>a.id===id))throw Error('Аккаунт не найден');

@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parent
 files=['Install.command','MAC-START.txt','package.json']
 files+=[f'src/{name}' for name in (
     'main.cjs','engine.cjs','preload.cjs','rpc.cjs','router.cjs',
-    'oauth.cjs','usage.cjs','codex-config.cjs',
+    'oauth.cjs','usage.cjs','warmup.cjs','codex-config.cjs',
     'quota.cjs','renderer.js','index.html','style.css','optics.js','icon.png','tray-icon.png',
     'vendor/refractionMap.js','vendor/refractionMap.ts','vendor/LICENSE-OneMoreThink.txt')]
 out=root/'TwinCell-Codex-Mac.zip'

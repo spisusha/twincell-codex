@@ -4,7 +4,8 @@ const {randomUUID,randomBytes}=require('node:crypto');
 const {CodexRpc}=require('./rpc.cjs');
 const {CredentialStore,refreshOAuthToken,startBrowserOAuth,extractIdentity}=require('./oauth.cjs');
 const {fetchWhamUsage}=require('./usage.cjs');
-const {normalizeQuota,thresholds,thresholdKey,DEFAULTS,refreshDelay,eligible,ineligibleReason,nearLimit}=require('./quota.cjs');
+const {normalizeQuota,thresholds,thresholdKey,DEFAULTS,refreshDelay,eligible,ineligibleReason,nearLimit,parseResponseQuotaHeaders}=require('./quota.cjs');
+const {WARMUP_DEFAULTS,WARMUP_COOLDOWN_MS,warmupConfig,needsWarmup,sendWarmupRequest}=require('./warmup.cjs');
 const {createRouter}=require('./router.cjs');
 const {ensureCodexAuthFile}=require('./codex-config.cjs');
 
@@ -29,8 +30,13 @@ class Engine {
     this.saveQueue=Promise.resolve();
     this.inFlight=new Map();
     this.refreshLocks=new Map();
+    this.warmupInFlight=new Map();
+    this.warmupModelCache=new Map();
+    this.warmupCooldownMs=Number.isFinite(options.warmupCooldownMs)?options.warmupCooldownMs:WARMUP_COOLDOWN_MS;
     this.defaults=DEFAULTS;
     this.custom=new Map();
+    this.warmupDefaults=WARMUP_DEFAULTS;
+    this.warmupCustom=new Map();
     this.recent=0;
     this.preferredId=null;
     this.activeId=null;
@@ -46,6 +52,14 @@ class Engine {
       this.defaults=thresholds(data.defaults??DEFAULTS);
       for(const [key,value] of Object.entries(data.custom??{})){
         if(/^(?:[0-9a-f-]{36}|mail-[0-9a-f]{64})$/.test(key))this.custom.set(key,thresholds(value));
+      }
+      if(data.warmupDefaults){
+        try{this.warmupDefaults=warmupConfig(data.warmupDefaults);}catch{this.warmupDefaults=WARMUP_DEFAULTS;}
+      }
+      for(const [key,value] of Object.entries(data.warmupCustom??{})){
+        if(/^(?:[0-9a-f-]{36}|mail-[0-9a-f]{64})$/.test(key)){
+          try{this.warmupCustom.set(key,warmupConfig(value));}catch{}
+        }
       }
       this.rows=(data.accounts??[])
         .filter(a=>/^[0-9a-f-]{36}$/.test(a.id)&&!(a.name==='Новый аккаунт'&&!this.store.get(a.id)))
@@ -108,6 +122,8 @@ class Engine {
       defaults:this.defaults,
       preferredId:this.preferredId,
       custom:Object.fromEntries(this.custom),
+      warmupDefaults:this.warmupDefaults,
+      warmupCustom:Object.fromEntries(this.warmupCustom),
       accounts:this.rows.filter(r=>r.id!==this.pendingLogin?.id).map(({id,name,enabled})=>({id,name,enabled})),
     });
     this.saveQueue=this.saveQueue.catch(()=>{}).then(async()=>{
@@ -393,7 +409,9 @@ class Engine {
           error:null,
           failures:0,
         });
+        this.applyRecentWarmupMask(row,usage.checkedAt);
         this.emit();
+        this.maybeAutoWarmup(row).catch(()=>{});
         return;
       }catch(error){
         row.failures=(row.failures??0)+1;
@@ -415,7 +433,9 @@ class Engine {
       row.email=String(read.account.email??'');
       const reply=await rpc.call('account/rateLimits/read',{excludeResetCreditDetails:true});
       Object.assign(row,normalizeQuota(reply),{loginRequired:false,error:null,failures:0});
+      this.applyRecentWarmupMask(row,row.checkedAt);
       this.emit();
+      this.maybeAutoWarmup(row).catch(()=>{});
     }catch{
       row.failures=(row.failures??0)+1;
       row.error='Не удалось обновить';
@@ -433,6 +453,110 @@ class Engine {
   }
 
   limits(row){return this.custom.get(this.keyFor(row))??this.custom.get(row.id)??this.defaults;}
+
+  warmup(row){return this.warmupCustom.get(this.keyFor(row))??this.warmupCustom.get(row.id)??this.warmupDefaults;}
+
+  applyRecentWarmupMask(row,now=Date.now()){
+    if(!row?.warmedAt||now-row.warmedAt>=90000||!row.quota)return;
+    for(const key of ['fiveHour','weekly']){
+      const w=row.quota[key];
+      if(w&&w.idle&&w.resetAt)w.idle=false;
+    }
+  }
+
+  async configureWarmup(id,input){
+    const row=id===null?null:this.rows.find(a=>a.id===id);
+    if(id!==null&&!row)throw Error('Аккаунт не найден');
+    const next=input===null&&row?null:warmupConfig(input);
+    const before=this.warmupDefaults,custom=new Map(this.warmupCustom);
+    if(row){
+      this.warmupCustom.delete(row.id);
+      const key=this.keyFor(row);
+      if(next)this.warmupCustom.set(key,next);else this.warmupCustom.delete(key);
+    }else{
+      this.warmupDefaults=next;
+      this.warmupCustom.clear();
+    }
+    try{await this.save();this.emit();}catch{this.warmupDefaults=before;this.warmupCustom=custom;throw Error('Не удалось сохранить настройки автозапуска');}
+    this.triggerAutoWarmups();
+  }
+
+  triggerAutoWarmups(){
+    for(const row of this.rows){
+      this.maybeAutoWarmup(row).catch(()=>{});
+    }
+  }
+
+  async maybeAutoWarmup(row){
+    if(!row||this.warmupInFlight.has(row.id))return false;
+    const cfg=this.warmup(row);
+    if(!needsWarmup(row,cfg))return false;
+    const now=Date.now();
+    if(row.lastWarmupAttemptAt&&now-row.lastWarmupAttemptAt<this.warmupCooldownMs)return false;
+    try{
+      await this.warmupAccount(row.id,{manual:false});
+      return true;
+    }catch{
+      return false;
+    }
+  }
+
+  async warmupAccount(id,{manual=true}={}){
+    const row=this.rows.find(a=>a.id===id);
+    if(!row)throw Error('Аккаунт не найден');
+    if(!row.enabled)throw Error('Аккаунт на паузе');
+    if(row.loginRequired)throw Error('Нужен вход в аккаунт');
+    if(row.resetting)throw Error('Идёт применение сброса');
+    if(this.warmupInFlight.has(row.id))return this.warmupInFlight.get(row.id);
+
+    const task=(async()=>{
+      row.lastWarmupAttemptAt=Date.now();
+      row.warmupError=null;
+      this.emit();
+      let modelCache=this.warmupModelCache.get(row.id);
+      if(!modelCache){modelCache={};this.warmupModelCache.set(row.id,modelCache);}
+      const runOnce=async()=>{
+        let auth=await this.credentials(row.id);
+        try{
+          return await sendWarmupRequest(auth,{fetchImpl:this.fetchImpl,modelCache});
+        }catch(error){
+          if(error.authError&&this.store.get(row.id)){
+            auth=await this.ensureFreshStoredToken(row.id,true);
+            return await sendWarmupRequest(auth,{fetchImpl:this.fetchImpl,modelCache});
+          }
+          throw error;
+        }
+      };
+      try{
+        const result=await runOnce();
+        const now=Date.now();
+        row.warmedAt=now;
+        row.warmupError=null;
+        const headerQuota=parseResponseQuotaHeaders(result.headers,row.quota,now);
+        if(headerQuota){
+          row.quota=headerQuota;
+          row.checkedAt=now;
+        }else if(row.quota){
+          for(const key of ['fiveHour','weekly']){
+            if(row.quota[key]?.idle)row.quota[key]={...row.quota[key],idle:false};
+          }
+        }
+        this.emit();
+        await this.check(row);
+        return {model:result.model,effort:result.effort};
+      }catch(error){
+        row.warmupError=error.message||'Не удалось запустить таймер';
+        this.emit();
+        if(manual)throw error;
+        return null;
+      }
+    })().finally(()=>{
+      this.warmupInFlight.delete(row.id);
+      this.emit();
+    });
+    this.warmupInFlight.set(row.id,task);
+    return task;
+  }
 
   async configure(id,input){
     const row=id===null?null:this.rows.find(a=>a.id===id);
@@ -477,15 +601,19 @@ class Engine {
       .map(row=>{
         const {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error}=row;
         const limits=this.limits(row);
+        const warmup=this.warmup(row);
         const blockedReason=ineligibleReason(row,limits,now,{ui:true});
         return {id,name,email,enabled,plan,checkedAt,quota,resets,loginRequired,error,limits,
-          custom:limits!==this.defaults,active:this.activeId===id,
-          selected:this.preferredId===id,blockedReason};
+          custom:limits!==this.defaults,warmup,warmupCustom:warmup!==this.warmupDefaults,
+          warming:this.warmupInFlight.has(id),lastWarmupAt:row.warmedAt||null,
+          active:this.activeId===id,selected:this.preferredId===id,blockedReason};
       });
     return {
       accounts,
       defaults:this.defaults,
       customCount:this.custom.size,
+      warmupDefaults:this.warmupDefaults,
+      warmupCustomCount:this.warmupCustom.size,
       preferredId:this.preferredId,
       routerPort:this.router?.port??null,
       pendingLogin:this.pendingLogin?{code:this.pendingLogin.code,expiresAt:this.pendingLogin.expiresAt}:null,
@@ -531,6 +659,9 @@ class Engine {
     await this.store.delete(id).catch(()=>{});
     this.custom.delete(row.id);
     this.custom.delete(this.keyFor(row));
+    this.warmupCustom.delete(row.id);
+    this.warmupCustom.delete(this.keyFor(row));
+    this.warmupModelCache.delete(row.id);
     this.rows=this.rows.filter(a=>a.id!==id);
     if(this.activeId===id)this.activeId=null;
     if(this.preferredId===id)this.preferredId=null;

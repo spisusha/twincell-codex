@@ -69,7 +69,7 @@
 <button type="button" class="select-btn" hidden>Выбрать</button>
 <button class="dots" title="Настройки аккаунта" aria-label="Настройки аккаунта">•••</button></div>
 <div class="quotas"></div>
-<div class="accountfoot"><span class="checked"></span><span class="credits"></span><button class="redeem" data-symbol="reset">Применить сброс</button></div>
+<div class="accountfoot"><span class="checked"></span><span class="credits"></span><button type="button" class="warmup-btn" data-symbol="bolt" hidden>Запустить</button><button class="redeem" data-symbol="reset">Применить сброс</button></div>
 <p class="error" hidden></p>
 </article></template>
 <dialog id="settings" aria-labelledby="heading">
@@ -88,6 +88,14 @@
 <div class="stepper-value"><input id="weekly" type="number" min="1" max="100" step="1" required><span>%</span></div>
 <button type="button" id="weeklyUp" class="icon" data-symbol="plus" data-change="1" aria-label="Увеличить порог за 7 дней"></button>
 </div></div>
+</div>
+<div class="warmup-box">
+<span class="warmup-title">Автозапуск таймера (минимальный запрос)</span>
+<div class="warmup-toggles">
+<label class="warmup-toggle"><input id="warmupFiveHour" type="checkbox"><span>5 часов</span></label>
+<label class="warmup-toggle"><input id="warmupWeekly" type="checkbox"><span>7 дней</span></label>
+</div>
+<p class="warmup-hint">Если окно не запущено (0%), отправит один минимальный запрос, чтобы таймер сброса пошёл заранее.</p>
 </div>
 <p id="scope"></p><p id="preview"></p><p class="error" id="settingsError" role="alert" hidden></p>
 <div class="buttons"><button type="button" id="inherit">Вернуть общие</button><button type="button" id="cancel">Отмена</button><button class="primary" id="save">Сохранить</button></div>

@@ -1,4 +1,4 @@
-const {planName,windowView}=require('./quota.cjs');
+const {planName,windowView,FIVE_HOUR_WINDOW_MS,WEEKLY_WINDOW_MS}=require('./quota.cjs');
 
 const WHAM_USAGE_URL='https://chatgpt.com/backend-api/wham/usage';
 
@@ -42,8 +42,8 @@ function parseWhamUsage(data,now=Date.now()){
     plan,
     ordinaryUsageAllowed,
     quota:{
-      fiveHour:weeklyOnly?null:windowView(short,now),
-      weekly:windowView(week,now),
+      fiveHour:weeklyOnly?null:windowView(short,now,FIVE_HOUR_WINDOW_MS),
+      weekly:windowView(week,now,WEEKLY_WINDOW_MS),
       weeklyOnly,
     },
     resets,

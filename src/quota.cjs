@@ -1,6 +1,8 @@
 const {createHash}=require('node:crypto');
 const DEFAULTS=Object.freeze({fiveHour:97,weekly:97});
 const NEAR_MARGIN=4;
+const FIVE_HOUR_WINDOW_MS=5*60*60*1000;
+const WEEKLY_WINDOW_MS=7*24*60*60*1000;
 function thresholds(input) {
   const valid=n=>Number.isInteger(n)&&n>=1&&n<=100;
   if (!valid(input?.fiveHour)||!valid(input?.weekly)) throw Error('Укажи целые проценты от 1 до 100 для обоих периодов');
@@ -11,10 +13,16 @@ function thresholdKey(row){
   if(!row.email) return row.id;
   return 'mail-'+createHash('sha256').update(row.email.trim().toLowerCase()).digest('hex');
 }
-function windowView(window,now=Date.now()){
-  const used=window?.usedPercent;
+function windowView(window,now=Date.now(),defaultWindowMs=0){
+  const usedRaw=window?.usedPercent;
+  const used=Number.isFinite(usedRaw)&&usedRaw>=0&&usedRaw<=100?usedRaw:null;
   const reset=typeof window?.resetsAt==='number'?window.resetsAt*1000:window?.resetAtMs;
-  return {used:Number.isFinite(used)&&used>=0&&used<=100?used:null,resetAt:Number.isFinite(reset)?reset:null,expired:Number.isFinite(reset)&&reset<=now};
+  const resetAt=Number.isFinite(reset)?reset:null;
+  const rawMins=window?.windowDurationMins??window?.windowMinutes;
+  const windowMs=Number.isFinite(rawMins)&&rawMins>0?rawMins*60000:defaultWindowMs;
+  const toleranceMs=windowMs>0?Math.min(60000,Math.max(15000,Math.round(windowMs*0.001))):0;
+  const idle=used===0&&(resetAt===null||(windowMs>0&&resetAt-now>=windowMs-toleranceMs));
+  return {used,resetAt,expired:!idle&&Number.isFinite(resetAt)&&resetAt<=now,idle};
 }
 function planName(type,label=''){
   const raw=String(type||label||'').trim();
@@ -35,7 +43,7 @@ function windows(q,plan,now){
   const week=weeklyFirst?first:second;
   const short=weeklyFirst?second:first;
   const weeklyOnly=pro&&!short&&!!week&&(mins(week)==null||mins(week)===10080);
-  return {fiveHour:weeklyOnly?null:windowView(short,now),weekly:windowView(week,now),weeklyOnly};
+  return {fiveHour:weeklyOnly?null:windowView(short,now,FIVE_HOUR_WINDOW_MS),weekly:windowView(week,now,WEEKLY_WINDOW_MS),weeklyOnly};
 }
 function periods(q){return q?.weeklyOnly?['weekly']:['fiveHour','weekly'];}
 function thresholdFor(limits,key){return typeof limits==='number'?limits:limits[key];}
@@ -102,11 +110,11 @@ function parseResponseQuotaHeaders(headers,currentQuota,now=Date.now()){
   if(pUsed!==null&&pUsed>=0&&pUsed<=100){
     const slot=weeklyFirst?'weekly':'fiveHour';
     const resetAt=resetFrom('x-codex-primary-reset-at','x-codex-primary-reset-after-seconds',next[slot]?.resetAt);
-    next[slot]={used:pUsed,resetAt,expired:Number.isFinite(resetAt)&&resetAt<=now};
+    next[slot]={used:pUsed,resetAt,expired:Number.isFinite(resetAt)&&resetAt<=now,idle:false};
   }
   if(sUsed!==null&&sUsed>=0&&sUsed<=100&&!weeklyFirst){
     const resetAt=resetFrom('x-codex-secondary-reset-at','x-codex-secondary-reset-after-seconds',next.weekly?.resetAt);
-    next.weekly={used:sUsed,resetAt,expired:Number.isFinite(resetAt)&&resetAt<=now};
+    next.weekly={used:sUsed,resetAt,expired:Number.isFinite(resetAt)&&resetAt<=now,idle:false};
   }
   return next;
 }
@@ -147,4 +155,4 @@ function selectWidgetAccounts(accounts,prefs={},preferredId=null){
   const limit=Number.isInteger(prefs.widgetCount)?Math.min(10,Math.max(1,prefs.widgetCount)):3;
   return filtered.slice(0,limit);
 }
-module.exports={windowView,eligible,ineligibleReason,nearLimit,pickAccount,parseResponseQuotaHeaders,normalizeQuota,thresholds,thresholdKey,DEFAULTS,NEAR_MARGIN,refreshDelay,planName,selectWidgetAccounts};
+module.exports={windowView,eligible,ineligibleReason,nearLimit,pickAccount,parseResponseQuotaHeaders,normalizeQuota,thresholds,thresholdKey,DEFAULTS,NEAR_MARGIN,FIVE_HOUR_WINDOW_MS,WEEKLY_WINDOW_MS,refreshDelay,planName,selectWidgetAccounts};
